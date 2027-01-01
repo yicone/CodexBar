@@ -71,7 +71,7 @@ extension CodexAccountScopedRefreshTests {
         let result = ProviderFetchResult(
             usage: self.codexSnapshot(email: "person@example.com", usedPercent: 10),
             credits: self.credits(remaining: 100),
-            cost: nil,
+            dashboard: nil,
             sourceLabel: "cli",
             strategyID: "test",
             strategyKind: .cli)
