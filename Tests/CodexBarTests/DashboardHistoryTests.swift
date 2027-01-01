@@ -4,6 +4,24 @@ import Testing
 @testable import CodexBarCLI
 
 struct DashboardHistoryTests {
+    @Test(arguments: ["from", "to"], DashboardHistoryDateTestCases.invalid)
+    func `Core rejects invalid complete ISO calendar boundaries`(parameter: String, value: String) {
+        #expect(throws: DashboardHistoryQuery.ValidationError.self) {
+            try DashboardHistoryQuery(parameters: [parameter: value])
+        }
+    }
+
+    @Test
+    func `Core preserves valid calendar dates fractional seconds and timezone boundaries`() throws {
+        for parameter in ["from", "to"] {
+            for (value, expected) in DashboardHistoryDateTestCases.valid {
+                let query = try DashboardHistoryQuery(parameters: [parameter: value])
+                let date = try #require(parameter == "from" ? query.from : query.to)
+                #expect(abs(date.timeIntervalSince1970 - expected) < 0.000001)
+            }
+        }
+    }
+
     @Test
     func `Core decodes literal v1 and tolerates missing optional metadata without writing`() throws {
         let fixture = try HistoryFixture()
@@ -339,4 +357,50 @@ private struct HistoryFixture {
             historyReader: DashboardHistoryReader(utilizationStore: PlanUtilizationHistoryStore(directoryURL: self
                     .root)))
     }
+}
+
+/// Shared inputs for Core validation and real HTTP history-route regressions.
+enum DashboardHistoryDateTestCases {
+    static let invalid: [String] = [
+        "2027-02-30",
+        "2027-02-29",
+        "1900-02-29",
+        "2100-02-29",
+        "2027-04-31",
+        "2027-00-01",
+        "2027-13-01",
+        "2027-01-00",
+        "2027-01-32",
+        "2027-1-01",
+        "2027-01-1",
+        "2027-01-01T00:00:00Zjunk",
+        "2027-01-01T00:00:00Z\n",
+        "2027-01-01T00:00:00Z ",
+        " 2027-01-01",
+        "2027-02-30T12:00:00Z",
+        "2027-01-01T24:00:00Z",
+        "2027-01-01T00:60:00Z",
+        "2027-01-01T00:00:60Z",
+        "2027-01-01T00:00:00+24:00",
+        "2027-01-01T00:00:00+05:60",
+        "2027-01-01T00:00:00+05:30junk",
+        "2027-01-01T00:00:00.Z",
+        "2027-01-01T00:00:00",
+        "2027-01-01T00:00",
+        "2027-01-01Z",
+    ]
+
+    static let valid: [(String, TimeInterval)] = [
+        ("2027-01-01", 1_798_761_600.0),
+        ("2027-01-01T00:00:00Z", 1_798_761_600.0),
+        ("2027-01-01t00:00:00z", 1_798_761_600.0),
+        ("2027-01-01T05:30:00+05:30", 1_798_761_600.0),
+        ("2027-01-01T05:30:00+0530", 1_798_761_600.0),
+        ("2027-01-01T05:00:00+05", 1_798_761_600.0),
+        ("2026-12-31T17:00:00-07:00", 1_798_761_600.0),
+        ("2027-01-01T00:00:00.125Z", 1_798_761_600.125),
+        ("2028-02-29", 1_835_395_200.0),
+        ("2000-02-29T12:34:56.500-03:30", 951_840_296.5),
+        ("2027-04-30T23:59:59+14:00", 1_809_079_199.0),
+    ]
 }

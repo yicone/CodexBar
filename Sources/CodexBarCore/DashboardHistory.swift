@@ -44,9 +44,31 @@ public struct DashboardHistoryQuery: Sendable {
 
     private static func date(_ raw: String?) throws -> Date? {
         guard let raw else { return nil }
+        // ISO8601DateFormatter accepts prefixes and normalizes out-of-range components.
+        // Validate the entire calendar-date / timestamp spelling before using it to decode.
+        let pattern = #"\A([0-9]{4})-([0-9]{2})-([0-9]{2})"# +
+            #"(?:[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]+)?"# +
+            #"([Zz]|[+-]([0-9]{2})(?::?([0-9]{2}))?))?\z"#
+        let text = raw as NSString
+        guard let match = try NSRegularExpression(pattern: pattern).firstMatch(
+            in: raw, range: NSRange(location: 0, length: text.length))
+        else { throw ValidationError.invalidParameter }
+        func number(_ group: Int) -> Int {
+            let range = match.range(at: group)
+            return range.location == NSNotFound ? 0 : (Int(text.substring(with: range)) ?? 0)
+        }
+        let year = number(1)
+        let month = number(2)
+        let leapYear = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
+        let daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard year > 0, (1...12).contains(month), (1...daysInMonth[month - 1]).contains(number(3)),
+              (0...23).contains(number(4)), (0...59).contains(number(5)), (0...59).contains(number(6)),
+              (0...23).contains(number(8)), (0...59).contains(number(9))
+        else { throw ValidationError.invalidParameter }
+
         let formatter = ISO8601DateFormatter()
         // A date-only boundary is midnight UTC, inclusive, just like a timestamp boundary.
-        let value = raw.count == 10 ? raw + "T00:00:00Z" : raw
+        let value = raw.count == 10 ? raw + "T00:00:00Z" : raw.uppercased()
         for options: ISO8601DateFormatter.Options in [
             [.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime],
         ] {
