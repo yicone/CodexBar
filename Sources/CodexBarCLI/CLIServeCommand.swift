@@ -31,7 +31,7 @@ struct ServeOptions: CommanderParsable {
 
     @Option(
         name: .long("dashboard-token"),
-        help: "Bearer token for /dashboard/v1/snapshot (prefer CODEXBAR_DASHBOARD_TOKEN)")
+        help: "Bearer token for /dashboard/v1/* (prefer CODEXBAR_DASHBOARD_TOKEN)")
     var dashboardBearer: String?
 
     @Flag(
@@ -58,6 +58,7 @@ enum CLIServeRoute: Equatable {
     case accounts(id: String?)
     case usage(provider: String?, allAccounts: Bool = false)
     case cost(provider: String?)
+    case dashboardHistory
     case dashboardSnapshot(provider: String?, detail: String?)
 }
 
@@ -97,6 +98,8 @@ enum CLIServeRouter {
                     queryItems["allAccounts"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""))
         case "/cost":
             return .cost(provider: normalizedProvider)
+        case "/dashboard/v1/history":
+            return .dashboardHistory
         case "/dashboard/v1/snapshot":
             let detail = queryItems["detail"]?.trimmingCharacters(in: .whitespacesAndNewlines)
             return .dashboardSnapshot(
@@ -130,6 +133,7 @@ struct ServeRuntime {
     let refreshInterval: TimeInterval
     let requestTimeout: TimeInterval
     let healthVersion: String?
+    let historyReader: DashboardHistoryReader
     let dashboardAuth: CLIServeDashboardAuth
     /// Identity detail for dashboard snapshots. `nil` means no `--identity` startup
     /// option was given: expanded snapshots are private, while ordinary snapshots
@@ -157,7 +161,8 @@ struct ServeRuntime {
         dashboardIdentityMode: DashboardIdentityMode? = nil,
         dashboardAllAccounts: Bool = false,
         dashboardPluginIdentity: DashboardIdentityMode? = nil,
-        bindHost: String)
+        bindHost: String,
+        historyReader: DashboardHistoryReader = DashboardHistoryReader())
     {
         self.configStore = configStore
         self.cache = cache
@@ -166,6 +171,7 @@ struct ServeRuntime {
         self.refreshInterval = refreshInterval
         self.requestTimeout = requestTimeout
         self.healthVersion = healthVersion
+        self.historyReader = historyReader
         self.dashboardAuth = dashboardAuth
         self.dashboardIdentityMode = dashboardIdentityMode
         self.dashboardAllAccounts = dashboardAllAccounts
@@ -882,6 +888,8 @@ extension CodexBarCLI {
                             snapshotDate: now,
                             calendar: calendar))
                 }))
+        case .dashboardHistory:
+            return await Self.serveDashboardHistoryRoute(request, runtime: runtime)
         case let .dashboardSnapshot(provider, rawDetail):
             return await Self.serveDashboardSnapshotRoute(
                 request,

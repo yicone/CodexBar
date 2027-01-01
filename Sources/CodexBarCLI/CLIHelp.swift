@@ -294,6 +294,14 @@ extension CodexBarCLI {
           GET /cost
           GET /cost?provider=codex
           GET /dashboard/v1/snapshot
+          GET /dashboard/v1/history
+            Bearer-authenticated, read-only; always identity: redacted and no-store.
+            Filters: provider, from/to (ISO-8601; dates mean midnight UTC, inclusive),
+            accountKey (opaque key from this endpoint), workspaceKey, series, kind.
+            kind: utilization (default), credits, reset_credits (reserved; available: false).
+            v1 has no workspace identity, so workspaceKey returns no utilization series.
+            resetChanges uses >=120s reset shifts; gaps uses >2h between hourly samples.
+            Changes include the previous point; gaps intersect the inclusive date range.
 
         Examples:
           codexbar serve
