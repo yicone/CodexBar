@@ -1,7 +1,7 @@
-import CodexBarCore
 import Foundation
 import Testing
 @testable import CodexBar
+@testable import CodexBarCore
 
 struct CodexCreditsHistoryStoreTests {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
@@ -121,12 +121,13 @@ struct CodexCreditsHistoryStoreTests {
             try store.record(self.snapshot(100, at: 0), scope: scope)
             let original = try Data(contentsOf: store.fileURL)
             enum Failure: Error { case injected }
-            try CredentialFileWriter.$beforePublishForTesting.withValue({ staged in
+            let failBeforePublish: @Sendable (URL) throws -> Void = { staged in
                 let mode = try FileManager.default.attributesOfItem(atPath: staged.path)[.posixPermissions] as? Int
                 #expect(mode == 0o600)
                 #expect(try Data(contentsOf: store.fileURL) == original)
                 throw Failure.injected
-            }) {
+            }
+            CredentialFileWriter.$beforePublishForTesting.withValue(failBeforePublish) {
                 #expect(throws: Failure.self) {
                     try store.record(self.snapshot(80, at: 1), scope: scope)
                 }
@@ -177,8 +178,12 @@ struct CodexCreditsHistoryStoreTests {
             events: [CreditEvent(date: date, service: "SECRET-TOKEN", creditsUsed: 1)],
             updatedAt: date,
             codexCreditLimit: .init(
-                title: "private title", used: 10, limit: 100, remainingPercent: 90,
-                resetsAt: self.start.addingTimeInterval(86400), updatedAt: date),
+                title: "private title",
+                used: 10,
+                limit: 100,
+                remainingPercent: 90,
+                resetsAt: self.start.addingTimeInterval(86400),
+                updatedAt: date),
             codexMonthlyCreditsUsed: 12,
             balanceReadSucceeded: succeeded,
             balanceIsWorkspace: workspace)

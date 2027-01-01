@@ -39,8 +39,11 @@ extension CodexAccountScopedRefreshTests {
         settings.codexCookieSource = .off
         let accounts = try ["workspace-one", "workspace-two"].map { workspace in
             try self.makeManagedCodexWeeklyPublicationAccount(
-                id: UUID(), email: "person@example.com", workspaceID: workspace,
-                workspaceLabel: "Private \(workspace)", homeURL: directory.appendingPathComponent(workspace))
+                id: UUID(),
+                email: "person@example.com",
+                workspaceID: workspace,
+                workspaceLabel: "Private \(workspace)",
+                homeURL: directory.appendingPathComponent(workspace))
         }
         let accountURL = try self.makeManagedAccountStoreURL(accounts: accounts)
         defer { try? FileManager.default.removeItem(at: accountURL) }
@@ -67,12 +70,18 @@ extension CodexAccountScopedRefreshTests {
         let store = self.makeUsageStore(settings: settings, codexCreditsHistoryStore: history)
         let result = ProviderFetchResult(
             usage: self.codexSnapshot(email: "person@example.com", usedPercent: 10),
-            credits: self.credits(remaining: 100), cost: nil, sourceLabel: "cli", strategyID: "test",
+            credits: self.credits(remaining: 100),
+            cost: nil,
+            sourceLabel: "cli",
+            strategyID: "test",
             strategyKind: .cli)
         store.recordCodexCreditsHistory(result: result, owner: CodexAccountScopedRefreshGuard(
-            source: .liveSystem, identity: .providerAccount(id: "workspace-one"), accountKey: "person@example.com"))
+            source: .liveSystem,
+            identity: .providerAccount(id: "workspace-one"),
+            accountKey: "person@example.com"))
         store.recordCodexCreditsHistory(credits: self.credits(remaining: 100), owner: CodexAccountScopedRefreshGuard(
-            source: .liveSystem, identity: .emailOnly(normalizedEmail: "person@example.com"),
+            source: .liveSystem,
+            identity: .emailOnly(normalizedEmail: "person@example.com"),
             accountKey: "person@example.com"))
         #expect(try history.load().histories.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: history.fileURL.path))
@@ -82,9 +91,12 @@ extension CodexAccountScopedRefreshTests {
         let base = store.providerSpecs[.codex]!
         let descriptor = base.descriptor
         store.providerSpecs[.codex] = ProviderSpec(
-            style: base.style, isEnabled: base.isEnabled,
+            style: base.style,
+            isEnabled: base.isEnabled,
             descriptor: ProviderDescriptor(
-                id: .codex, metadata: descriptor.metadata, branding: descriptor.branding,
+                id: .codex,
+                metadata: descriptor.metadata,
+                branding: descriptor.branding,
                 tokenCost: descriptor.tokenCost,
                 fetchPlan: ProviderFetchPlan(
                     sourceModes: [.auto, .oauth],
@@ -105,7 +117,8 @@ private struct CreditsHistoryFetchStrategy: ProviderFetchStrategy {
         let date = Date()
         return self.makeResult(
             usage: CodexAccountTestFixtures.usage(
-                usedPercent: 10, updatedAt: date,
+                usedPercent: 10,
+                updatedAt: date,
                 identity: CodexAccountTestFixtures.identity(email: "person@example.com", loginMethod: "Pro")),
             credits: CreditsSnapshot(remaining: 100, events: [], updatedAt: date, balanceIsWorkspace: true),
             sourceLabel: "oauth")

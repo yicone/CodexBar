@@ -216,7 +216,8 @@ extension UsageStore {
                         activeVisibleAccountID: originalVisibleAccountID))
             if resolved?.snapshot != nil, case let .success(fetch) = outcome.result,
                Self.currentCodexVisibleAccount(
-                   matching: account, projection: currentProjection,
+                   matching: account,
+                   projection: currentProjection,
                    allowProviderAccountAuthFingerprintMismatch: true) != nil
             {
                 self.recordCodexCreditsHistory(result: fetch, owner: Self.codexScopedRefreshGuard(for: account))
