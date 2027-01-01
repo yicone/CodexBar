@@ -214,6 +214,13 @@ extension UsageStore {
                         for: account,
                         priorSnapshot: priorSnapshot,
                         activeVisibleAccountID: originalVisibleAccountID))
+            if resolved?.snapshot != nil, case let .success(fetch) = outcome.result,
+               Self.currentCodexVisibleAccount(
+                   matching: account, projection: currentProjection,
+                   allowProviderAccountAuthFingerprintMismatch: true) != nil
+            {
+                self.recordCodexCreditsHistory(result: fetch, owner: Self.codexScopedRefreshGuard(for: account))
+            }
             self.handleCodexCredentialOutcome(
                 outcome, account: account, snapshot: resolved?.snapshot, projection: currentProjection)
             snapshots += Self.codexSnapshotsRetainingCandidate(resolved, candidate: result.pendingWeeklyResetCandidate)

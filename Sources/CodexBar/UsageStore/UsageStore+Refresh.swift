@@ -459,6 +459,7 @@ extension UsageStore {
             source: publicationSource,
             accountEmail: scoped.accountEmail(for: .codex))
         self.lastCodexUsagePublicationGuard = self.lastCodexAccountScopedRefreshGuard
+        self.recordCodexCreditsHistory(result: result, owner: self.lastCodexUsagePublicationGuard)
         self.persistSingleCodexAccountSnapshot(
             backfilled,
             sourceLabel: result.sourceLabel,

@@ -64,6 +64,7 @@ extension CodexAccountScopedRefreshTests {
     func makeUsageStore(
         settings: SettingsStore,
         environmentBase: [String: String] = [:],
+        codexCreditsHistoryStore: CodexCreditsHistoryStore? = nil,
         codexAccountUsageSnapshotStore: (any CodexAccountUsageSnapshotStoring)? = nil) -> UsageStore
     {
         let root = CodexCredentialFixtures.root
@@ -83,6 +84,7 @@ extension CodexAccountScopedRefreshTests {
             fetcher: UsageFetcher(environment: environment),
             browserDetection: BrowserDetection(homeDirectory: environment["HOME"] ?? root.path, cacheTTL: 0),
             settings: settings,
+            codexCreditsHistoryStore: codexCreditsHistoryStore,
             codexAccountUsageSnapshotStore: codexAccountUsageSnapshotStore,
             startupBehavior: .testing,
             environmentBase: environment)

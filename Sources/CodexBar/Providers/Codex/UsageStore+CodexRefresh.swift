@@ -122,11 +122,15 @@ extension UsageStore {
             return
         }
         do {
-            let credits = try await self.loadLatestCodexCredits(expectedGuard: expectedGuard)
+            let loaded = try await self.loadLatestCodexCredits(expectedGuard: expectedGuard)
+            let credits = loaded.published
             guard !Task.isCancelled else { return }
             guard let applyGuard = self.codexScopedNonUsageSuccessApplyGuard(
                 expectedGuard: expectedGuard) else { return }
             self.reconcileCodexPublishedUsageOwner(with: applyGuard)
+            if let observed = loaded.oauthObservation {
+                self.recordCodexCreditsHistory(credits: observed, owner: applyGuard)
+            }
             self.credits = credits
             self.lastCreditsError = nil
             self.lastCreditsSnapshot = credits
@@ -183,10 +187,11 @@ extension UsageStore {
     }
 
     private func loadLatestCodexCredits(
-        expectedGuard: CodexAccountScopedRefreshGuard) async throws -> CreditsSnapshot?
+        expectedGuard: CodexAccountScopedRefreshGuard) async throws
+        -> (published: CreditsSnapshot?, oauthObservation: CreditsSnapshot?)
     {
         if let override = self._test_codexCreditsLoaderOverride {
-            return try await override()
+            return try await (override(), nil)
         }
         let descriptor = self.providerSpecs[.codex]?.descriptor ?? ProviderDescriptorRegistry.descriptor(for: .codex)
         let context = self.makeFetchContext(provider: .codex, override: nil, includeCredits: true)
@@ -204,7 +209,7 @@ extension UsageStore {
                     enrichmentFailed: result.codexMonthlyLimitEnrichmentFailed)
                 {
                 case let .published(credits):
-                    return credits
+                    return (credits, result.strategyKind == .oauth ? result.credits : nil)
                 case .notFound:
                     lastAvailableError = UsageError.noRateLimitsFound
                     guard context.sourceMode == .auto else { break strategyLoop }
