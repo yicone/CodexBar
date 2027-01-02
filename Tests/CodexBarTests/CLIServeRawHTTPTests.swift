@@ -533,6 +533,42 @@ struct CLIServeRawHTTPTests {
         #expect(response.usageCacheKeys?.isEmpty == true)
     }
 
+    @Test(arguments: ["from", "to"])
+    func `history date validation returns authenticated HTTP errors on the wire`(parameter: String) async throws {
+        try await Self.withServeRuntime(token: "secret", body: { port in
+            for value in DashboardHistoryDateTestCases.invalid {
+                var target = URLComponents()
+                target.path = "/dashboard/v1/history"
+                target.queryItems = [URLQueryItem(name: parameter, value: value)]
+                let path = try #require(target.string)
+                let denied = try await Self.rawExchange(
+                    port: port,
+                    request: "GET \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+                #expect(denied.statusLine == "HTTP/1.1 401 Unauthorized")
+                #expect(denied.headerValue("Cache-Control") == "no-store")
+                let response = try await Self.rawExchange(
+                    port: port,
+                    request: "GET \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                        + "Authorization: Bearer secret\r\n\r\n")
+                #expect(response.statusLine == "HTTP/1.1 400 Bad Request")
+                #expect(response.headerValue("Cache-Control") == "no-store")
+                #expect(response.body == #"{"error":"Invalid history query."}"#)
+            }
+            for (value, _) in DashboardHistoryDateTestCases.valid {
+                var target = URLComponents()
+                target.path = "/dashboard/v1/history"
+                target.queryItems = [URLQueryItem(name: parameter, value: value)]
+                let path = try #require(target.string)
+                let response = try await Self.rawExchange(
+                    port: port,
+                    request: "GET \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                        + "Authorization: Bearer secret\r\n\r\n")
+                #expect(response.statusLine == "HTTP/1.1 200 OK")
+                #expect(response.headerValue("Cache-Control") == "no-store")
+            }
+        })
+    }
+
     // MARK: - Harness
 
     /// Boots the production serve handler with an isolated config store whose providers
@@ -569,7 +605,8 @@ struct CLIServeRawHTTPTests {
             requestTimeout: 5,
             healthVersion: "0.0.0-test",
             dashboardAuth: CLIServeDashboardAuth(bearer: token),
-            bindHost: bindHost)
+            bindHost: bindHost,
+            historyReader: DashboardHistoryReader(utilizationStore: PlanUtilizationHistoryStore(directoryURL: nil)))
         try await Self.withServer(
             handler: { request in
                 await CodexBarCLI.handleServeRequest(request, runtime: runtime)
